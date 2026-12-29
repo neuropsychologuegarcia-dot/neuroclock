@@ -1,0 +1,27 @@
+{
+ "name": "NeuroClock",
+ "short_name": "NeuroClock",
+ "description": "Mieux prévoir son temps, mieux s'organiser. Une appli de Sophie Garcia, neuropsychologue.",
+ "id": "./",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#1a0f4a",
+ "theme_color": "#1a0f4a",
+ "lang": "fr",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ]
+}
