@@ -141,6 +141,8 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
 .cote .bub{margin-bottom:0}@media(max-width:340px){.cote .bst{flex-basis:112px}}
 .ps .cp,.ps .hd,.ps .mn,.inn{will-change:transform,opacity}
 .pf .bst .ps{height:122%}
+
+.retb{display:inline-flex!important;align-items:center;gap:7px;width:auto!important;min-height:44px;margin:14px auto -8px 0;padding:8px 16px 8px 11px;border-radius:22px;border:1.5px solid #ffffff59;background:#ffffff24;color:#fff;font:inherit;font-weight:700;font-size:17px;cursor:pointer}.retb svg{width:22px;height:22px;flex:none}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-title" content="NeuroClock"><meta name="theme-color" content="#1a0f4a"><meta name="description" content="NeuroClock : mieux prévoir son temps, mieux s'organiser. Une appli de Sophie Garcia, neuropsychologue.">
 </head>
@@ -255,7 +257,24 @@ const wake=()=>{try{AC=AC||new (window.AudioContext||webkitAudioContext)();AC.re
 /* ---------- Pages ---------- */
 const nb=h=>h.replace(/(\d) (min|h)\b(?: (\d\d)\b)?/g,(_,a,u,c)=>a+'\u00a0'+u+(c?'\u00a0'+c:'')).replace(/ ([?!:»])/g,'\u00a0$1').replace(/« /g,'«\u00a0');
 let P='home',bet=null,ch=[];
-const show=(h)=>{app.innerHTML=nb(h);scrollTo(0,0);const t=app.querySelector('h1');if(t){t.tabIndex=-1;t.focus({preventScroll:true})}drawNav();speak()};
+/* ===== revenir en arrière =====
+   Garde les pages vues. La flèche « Retour » et celle du téléphone ramènent toujours à l'écran d'avant.
+   o.ferme() : ferme d'abord une fenêtre ou une étape ouverte, et répond vrai si c'est fait. */
+function faireRetour(o){let L=[],i=-1,muet=0,sans=0,att=0,ly=0;
+ const pousse=()=>{if(!sans)try{history.pushState({ret:i},'')}catch(e){sans=1}},fini=()=>{o.pose&&o.pose(i>0)};
+ const aller=d=>{const k=L[i]&&L[i].k;while(d>0&&L[d].k===k)d--;i=Math.max(0,d);L.length=i+1;const x=L[i];muet=1;try{x.f()}finally{muet=0}setTimeout(()=>scrollTo(0,x.y||0),0);fini()};
+ addEventListener('click',()=>{ly=scrollY},true);
+ addEventListener('popstate',e=>{const r=e.state&&e.state.ret;if(r===undefined&&!att||sans)return;att=0;if(o.ferme&&o.ferme())return pousse();if(i>0)aller(i-1);else if(r>0)history.back()});
+ return{peut:()=>i>0,/* une fenêtre s'ouvre sur l'accueil : la flèche du téléphone doit la fermer, pas quitter l'appli */fenetre(){if(i<1)pousse()},cle:()=>L[i]&&L[i].k,
+  note(k,f){if(muet)return;if(i>=0&&L[i].k===k){L[i].f=f;return fini()}if(i>=0)L[i].y=ly;L.length=i+1;L.push({k,f});i++;if(i>0)pousse();else if(!sans)try{history.replaceState({ret:0},'')}catch(e){sans=1}fini()},
+  vide(k,f){if(muet)return;if(i===0&&L[0].k===k){L[0].f=f;return fini()}const neuf=i<0;L=[{k,f}];i=0;if(neuf&&!sans)try{history.replaceState({ret:0},'')}catch(e){sans=1}fini()},
+  retour(){if(o.ferme&&o.ferme())return;if(i<1)return;if(sans)return aller(i-1);att=1;history.back();setTimeout(()=>{if(att){att=0;sans=1;aller(i-1)}},700)}}}
+const RET=faireRetour({ferme:()=>{if(dlg.open){close();return 1}if(P==='run'){A.cancel();return 1}if(P==='why'||P==='tips'){S.pend.s=P==='why'?0:1;save();result();return 1}if(P==='res')return 1}});
+const RETB='<button class="retb" type="button" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Retour</span></button>';let flux=0;
+/* les pages où l'on peut revenir ; pendant une tâche et son bilan, on suit les étapes */
+const RPG={home:()=>()=>home(),tour:()=>()=>{TI=3;tour()},choose:()=>()=>choose(),heure:()=>()=>S.plan?plan():heure(),plan:()=>{const c=S.plan&&S.plan.cur;return()=>{if(S.plan&&c)S.plan.cur=c;S.plan?plan():heure()}},mine:()=>()=>mine(),bilan:()=>()=>bilan(),path:()=>()=>path(),keep:()=>()=>keepPage(),lesson:()=>{const a=LS;return()=>{LS=a;LI=0;lesson()}},bet:()=>{const b={...bet};return()=>{bet={...b};betting()}},cut:()=>{const b={...bet};return()=>{bet={...b};cutting()}},later:()=>{const b={...bet};return()=>{bet={...b};later()}}};
+const noteR=()=>{if(['run','res','why','tips'].includes(P)){flux=1;return P==='why'||P==='tips'}if(!RPG[P]||!S.who)return 0;const k=P+(P==='lesson'?LS:P==='plan'&&S.plan?S.plan.cur:''),f=RPG[P]();if(P==='home'&&(flux||!RET.cle())){flux=0;RET.vide(k,f)}else RET.note(k,f);return RET.peut()&&P!=='home'};
+const show=(h)=>{if(noteR())h=RETB+h;app.innerHTML=nb(h);scrollTo(0,0);const t=app.querySelector('h1');if(t){t.tabIndex=-1;t.focus({preventScroll:true})}drawNav();speak()};
 const drawNav=()=>{const tn=P==='tour'?TI-3:-9;document.body.classList.toggle('full',P==='bet'||P==='run'||P==='hello'||P==='porte'||tn>-9&&tn<0);document.body.classList.toggle('touring',tn>=0);$('nav').inert=tn>=0;document.body.classList.toggle('first',!S.who);$('nav').style.display=S.who&&P!=='bet'&&P!=='run'&&P!=='hello'&&P!=='porte'&&(tn===-9||tn>=0)?'':'none';const c=['mine','bilan'].includes(P)?'mine':['plan','heure'].includes(P)?'plan':['path','lesson','keep'].includes(P)?'path':'home';
  $('nav').innerHTML=NAV.map((x,i)=>`<button data-a="nav" data-v="${x[0]}" ${(tn>=0?i===tn:c===x[0])?'aria-current="page"':''}>${nico(x)}${x[1]}${i===tn?'<svg class="ptr" viewBox="0 0 60 72" aria-hidden="true"><path d="M30 68 4 40h15V4h22v36h15z"/></svg>':''}</button>`).join('')};
 const nico=x=>`<svg viewBox="0 0 24 24" aria-hidden="true">${x[2]}</svg>`;
@@ -700,7 +719,7 @@ wnext:()=>{if(dlg.open)close();const p=PA();p.w=Math.min(7,p.w+1);p.t=Date.now()
 kp:v=>{const K=PA().keep,i=K.indexOf(+v);if(i<0&&K.length>=3)return $('kpm').textContent='3 habitudes au maximum.';$('kpm').textContent='';i<0?K.push(+v):K.splice(i,1);save();document.querySelectorAll('.opts button').forEach(b=>b.setAttribute('aria-pressed',K.includes(+b.dataset.v)));$('kpgo').disabled=!K.length},kpok:()=>{PA().f[7]=1;save();path();jingle(1)}};
 
 /* ---------- Fenêtres ---------- */
-const open=h=>{dlg.firstElementChild.innerHTML=nb(h);if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
+const open=h=>{dlg.firstElementChild.innerHTML=nb(h);if(!dlg.open){dlg.showModal();RET.fenetre()}dlg.scrollTop=0};
 const close=()=>dlg.close();
 const ask=(t,y,a,v='')=>open(`<h2>${t}</h2><button class="go" data-a="${a}" data-v="${v}">${y}</button><button data-a="close">Non, je reviens</button>`);
 function about(){open(`<h2>Réglages</h2><div class="seg"><button data-a="who2" data-v="ado" aria-pressed="${S.who==='ado'}">Ado</button><button data-a="who2" data-v="adulte" aria-pressed="${S.who==='adulte'}">Adulte</button></div><p class="mut">Les durées enregistrées sont les mêmes pour les deux.</p><button data-a="snd">${S.snd?'Couper le son':'Remettre le son'}</button><button data-a="rvset">Mon rappel</button>
@@ -721,7 +740,7 @@ next:()=>{const e=S.pend;e.s=(e.s||0)+1;save();result()},w:(v,b)=>{const w=S.pen
 fixp:()=>fixDlg('p'),fix:v=>fixDlg(+v),fixok:()=>{if(fx==='p'){S.pend.r=pv;S.pend.w=[];delete S.pend.note;save();close();result()}else{const e=S.L[fx],s=e.r>e.b;e.r=pv;if(e.x)e.b=pv;if(pv>e.b!==s){e.w=[];delete e.note}save();close();mine()}},askdel:()=>ask('Supprimer cette tâche ?','Oui, je la supprime','del'),del:()=>{S.L.splice(fx,1);save();close();mine()},
 about,close,snd:()=>{S.snd=!S.snd;save();about()},askwipe:()=>ask('Tout effacer ? Toutes les durées seront perdues.','Oui, tout effacer','wipe'),wipe:()=>{S={who:null,snd:true,L:[],run:null,pend:null,plan:null,stars:0,done:0};fill();save();close();home()},
 pc:v=>{getPlan();S.plan.cur=v;save();plan()},pd:v=>{const [i,s]=v.split(','),p=getPlan(),d=i==='m'?p.m:p.L[i].d,o=+s>0?(d<5?1:5)-(d>=5?d%5:0):-((d<=5?1:(d%5||5))),n=Math.min(300,Math.max(i==='m'?0:1,d+o));if(i==='m')p.m=n;else{p.L[i].d=n;p.L[i].ex=0}rePlan()},px:v=>{rm={i:+v,x:getPlan().L.splice(+v,1)[0]};rePlan(1)},use:v=>{const x=getPlan().L[+v];x.d=safe(x.n);x.ex=0;rePlan()},padk:v=>addStep(v),pr:()=>ask('Revenir à la liste proposée ? Vos changements seront effacés.'.replace('Vos',T('Vos','Tes')),'Oui, revenir à la liste','prok'),undo:()=>{if(rm){getPlan().L.splice(rm.i,0,rm.x);rm=null;rePlan()}},prok:()=>{close();const c=S.plan.cur;S.plan[c]=mk(c);save();plan()}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;wake();const f=document.activeElement===b&&b.closest('#pb')?[b.dataset.a,b.dataset.v]:null;A[b.dataset.a](b.dataset.v,b);if(f){const n=document.querySelector(`#pb [data-a="${f[0]}"][data-v="${f[1]}"]`);if(n)n.focus({preventScroll:true})}});
+document.addEventListener('click',e=>{if(e.target.closest('.retb'))return RET.retour();const b=e.target.closest('[data-a]');if(!b||b.disabled)return;wake();const f=document.activeElement===b&&b.closest('#pb')?[b.dataset.a,b.dataset.v]:null;A[b.dataset.a](b.dataset.v,b);if(f){const n=document.querySelector(`#pb [data-a="${f[0]}"][data-v="${f[1]}"]`);if(n)n.focus({preventScroll:true})}});
 document.addEventListener('change',e=>{if(e.target.id==='resf'&&e.target.files[0])restore(e.target.files[0])});
 document.addEventListener('input',e=>{if(e.target.id==='wnote'){S.pend.note=e.target.value.trim();if(!S.pend.note)delete S.pend.note;save();$('wgo').disabled=!S.pend.w.length&&!S.pend.note}if(e.target.id==='wdnote'){const x=S.L[wdi],v=e.target.value.trim();v?x.note=v:delete x.note;save()}if(e.target.id==='pkr')setPk(V[+e.target.value]);if(e.target.id==='cuet')setCue(e.target.value,1);if(e.target.id==='rmh'||e.target.id==='rmd')rmSync();if(e.target.id==='pat'&&e.target.value){getPlan().at=e.target.value;if(S.next&&S.next.k===S.plan.cur)nextSet(S.plan.cur);rePlan()}});
 document.addEventListener('pointerup',e=>{if(e.target.id==='pkr'&&!pv)setTimeout(()=>{if(!pv&&$('pkr'))setPk(V[+$('pkr').value])},0)});
